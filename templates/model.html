@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Results · The Blunder Clock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <nav class="site-nav">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/profile" class="nav-link">Profiles</a>
+    <a href="/results" class="nav-link active">Model</a>
+  </nav>
+
+  <header>
+    <div class="header-board" aria-hidden="true">
+      <svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="bp" x="0" y="0" width="50" height="50" patternUnits="userSpaceOnUse">
+            <rect width="25" height="25" x="0"  y="0"  fill="#eeeed2"/>
+            <rect width="25" height="25" x="25" y="0"  fill="#769656"/>
+            <rect width="25" height="25" x="0"  y="25" fill="#769656"/>
+            <rect width="25" height="25" x="25" y="25" fill="#eeeed2"/>
+          </pattern>
+        </defs>
+        <rect width="200" height="200" fill="url(#bp)" rx="4"/>
+      </svg>
+    </div>
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="position:relative;z-index:1;">
+      <circle cx="20" cy="8" r="5" fill="white"/>
+      <rect x="15" y="13" width="10" height="6" rx="2" fill="white"/>
+      <rect x="12" y="19" width="16" height="4" rx="2" fill="white"/>
+      <rect x="10" y="30" width="20" height="5" rx="2" fill="white"/>
+      <rect x="13" y="23" width="14" height="7" rx="1" fill="white"/>
+    </svg>
+    <h1>Model Results</h1>
+    <p class="subtitle">Bayesian logistic regression on 80k+ chess moves</p>
+  </header>
+
+  <!-- ── Key metrics ── -->
+  <div class="mr-metrics" id="mr-metrics">
+    <div class="mr-metric-card">
+      <div class="mr-metric-value" id="m-auc">—</div>
+      <div class="mr-metric-label">AUC-ROC</div>
+      <div class="mr-metric-sub">discrimination ability</div>
+    </div>
+    <div class="mr-metric-card">
+      <div class="mr-metric-value" id="m-moves">—</div>
+      <div class="mr-metric-label">Moves Analyzed</div>
+      <div class="mr-metric-sub">blitz · rapid · classical</div>
+    </div>
+    <div class="mr-metric-card">
+      <div class="mr-metric-value" id="m-brate">—</div>
+      <div class="mr-metric-label">Blunder Rate</div>
+      <div class="mr-metric-sub">dataset baseline</div>
+    </div>
+    <div class="mr-metric-card">
+      <div class="mr-metric-value">3</div>
+      <div class="mr-metric-label">Features</div>
+      <div class="mr-metric-sub">time · ELO · move #</div>
+    </div>
+  </div>
+
+  <!-- ── Formula ── -->
+  <div class="card mr-formula-card">
+    <h2 class="mr-section-heading">The Model</h2>
+    <p class="mr-prose">
+      Each move is a <strong>Bernoulli trial</strong> — blunder or not — with probability <em>p</em> modeled
+      via logistic regression. Coefficients are estimated by <strong>MAP estimation</strong> with a
+      Gaussian prior N(0,1), equivalent to L2 regularization (C=1.0 in sklearn).
+    </p>
+    <div class="mr-formula-box" id="mr-formula-box">
+      <span class="mr-formula-text">Loading…</span>
+    </div>
+    <p class="mr-formula-note">
+      σ is the sigmoid function · <em>t</em> = seconds remaining · <em>e</em> = ELO · <em>m</em> = move number
+    </p>
+  </div>
+
+  <!-- ── Coefficients ── -->
+  <div class="card">
+    <h2 class="mr-section-heading">Coefficients</h2>
+    <div class="mr-coef-list" id="mr-coef-list">
+      <!-- populated by JS -->
+    </div>
+  </div>
+
+  <!-- ── Scenario grid ── -->
+  <div class="card" style="max-width:700px;">
+    <h2 class="mr-section-heading">Predicted Blunder Rate by Condition</h2>
+    <p class="mr-prose" style="margin-bottom:16px;">Move 20, varying time and ELO.</p>
+    <div class="mr-grid-wrap">
+      <table class="mr-scenario-table" id="mr-scenario-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Lightbox ── -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Expanded chart">
+    <button class="lightbox-close" id="lightbox-close" aria-label="Close">✕</button>
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <img class="lightbox-img" id="lightbox-img" src="" alt="" />
+      <p class="lightbox-caption" id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <!-- ── Plots ── -->
+  <div class="mr-plots-wrap">
+    <h2 class="section-title">Visualisations</h2>
+    <p class="mr-prose" style="text-align:center;margin-bottom:16px;margin-top:-8px;">Click any chart to expand.</p>
+
+    <div class="mr-plot-row">
+      <div class="plot-block mr-plot-tall">
+        <div class="mr-plot-label">Blunder Probability vs Time Remaining</div>
+        <img class="expandable-plot" src="/plots/blunder_curve.png" alt="Blunder Curve"
+             data-caption="Blunder probability spikes sharply below 30 seconds for an average 1500-rated player." />
+        <p class="plot-caption">
+          Blunder probability spikes sharply below 30 seconds for an average 1500-rated player.
+        </p>
+      </div>
+      <div class="plot-block mr-plot-tall">
+        <div class="mr-plot-label">Effect of ELO Under Time Pressure</div>
+        <img class="expandable-plot" src="/plots/elo_comparison.png" alt="ELO Comparison"
+             data-caption="Stronger players handle time pressure better — the gap widens at low time." />
+        <p class="plot-caption">
+          Stronger players handle time pressure better — the gap widens at low time.
+        </p>
+      </div>
+    </div>
+
+    <div class="plot-block" style="max-width:700px;margin:0 auto 16px;">
+      <div class="mr-plot-label">Model Calibration</div>
+      <img class="expandable-plot" src="/plots/calibration.png" alt="Calibration"
+           data-caption="Predicted probabilities match observed blunder rates across all deciles." />
+      <p class="plot-caption">
+        Predicted probabilities match observed blunder rates across all deciles.
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    Built with <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a> open data · CS109 Final Project
+  </footer>
+
+  <script>
+    const COEF_META = [
+      {
+        key:   'coef_time',
+        label: 'Time Pressure',
+        feat:  'log(t + 1)',
+        desc:  'The single strongest predictor. Less time remaining → exponentially higher blunder risk.',
+        dir:   'protective',
+      },
+      {
+        key:   'coef_elo',
+        label: 'Skill Level',
+        feat:  '(ELO − 1500) / 250',
+        desc:  'Higher-rated players blunder less under all conditions, especially time pressure.',
+        dir:   'protective',
+      },
+      {
+        key:   'coef_move',
+        label: 'Move Number',
+        feat:  'move / 40',
+        desc:  'Later moves carry slightly lower blunder risk — likely because clearly losing positions end early.',
+        dir:   'protective',
+      },
+    ];
+
+    function riskColor(pct) {
+      if (pct < 15) return '#81b64c';
+      if (pct < 25) return '#a8c060';
+      if (pct < 35) return '#c9a227';
+      return '#e05c4b';
+    }
+
+    function renderFormula(d) {
+      const box = document.getElementById('mr-formula-box');
+      box.innerHTML = `
+        <div class="mr-formula-line">
+          <span class="mr-f-lhs">P(blunder)</span>
+          <span class="mr-f-eq">=</span>
+          <span class="mr-f-rhs">σ(
+            <span class="mr-f-val">${d.intercept}</span>
+            <span class="mr-f-coef ${d.coef_time < 0 ? 'neg' : 'pos'}">${d.coef_time > 0 ? '+' : ''}${d.coef_time}</span>·log(t+1)
+            <span class="mr-f-coef ${d.coef_elo < 0 ? 'neg' : 'pos'}">${d.coef_elo > 0 ? '+' : ''}${d.coef_elo}</span>·(e−1500)/250
+            <span class="mr-f-coef ${d.coef_move < 0 ? 'neg' : 'pos'}">${d.coef_move > 0 ? '+' : ''}${d.coef_move}</span>·m/40
+          )</span>
+        </div>`;
+    }
+
+    function renderCoefficients(d) {
+      const list = document.getElementById('mr-coef-list');
+      const maxAbs = Math.max(Math.abs(d.coef_time), Math.abs(d.coef_elo), Math.abs(d.coef_move));
+      list.innerHTML = COEF_META.map(meta => {
+        const val     = d[meta.key];
+        const barPct  = (Math.abs(val) / maxAbs * 100).toFixed(1);
+        const valStr  = val.toFixed(4);
+        return `
+          <div class="mr-coef-row">
+            <div class="mr-coef-header">
+              <span class="mr-coef-name">${meta.label}</span>
+              <code class="mr-coef-feat">${meta.feat}</code>
+              <span class="mr-coef-num ${val < 0 ? 'neg' : 'pos'}">${val > 0 ? '+' : ''}${valStr}</span>
+            </div>
+            <div class="mr-coef-bar-bg">
+              <div class="mr-coef-bar-fill" style="width:${barPct}%; background:#81b64c;"></div>
+            </div>
+            <p class="mr-coef-desc">${meta.desc}</p>
+          </div>`;
+      }).join('');
+    }
+
+    function renderScenarioGrid(d) {
+      const thead = document.querySelector('#mr-scenario-table thead');
+      const tbody = document.querySelector('#mr-scenario-table tbody');
+
+      thead.innerHTML = '<tr><th>Time \\ ELO</th>' +
+        d.elo_labels.map(e => `<th>${e}</th>`).join('') + '</tr>';
+
+      tbody.innerHTML = d.scenario_grid.map(row => {
+        const cells = row.probs.map(p => {
+          const color = riskColor(p);
+          return `<td><span class="mr-cell-pill" style="background:${color}22;color:${color};border:1px solid ${color}66">${p}%</span></td>`;
+        }).join('');
+        return `<tr><td class="mr-time-label">${row.time}s</td>${cells}</tr>`;
+      }).join('');
+    }
+
+    // Lightbox
+    const lightbox         = document.getElementById('lightbox');
+    const lightboxImg      = document.getElementById('lightbox-img');
+    const lightboxCaption  = document.getElementById('lightbox-caption');
+    const lightboxClose    = document.getElementById('lightbox-close');
+    const lightboxBackdrop = document.getElementById('lightbox-backdrop');
+
+    function openLightbox(src, alt, caption) {
+      lightboxImg.src            = src;
+      lightboxImg.alt            = alt;
+      lightboxCaption.textContent = caption;
+      lightbox.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.expandable-plot').forEach(img => {
+      img.addEventListener('click', () =>
+        openLightbox(img.src, img.alt, img.dataset.caption));
+    });
+
+    lightboxClose.addEventListener('click', closeLightbox);
+    lightboxBackdrop.addEventListener('click', closeLightbox);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+    fetch('/model_info')
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('m-auc').textContent   = d.auc.toFixed(3);
+        document.getElementById('m-moves').textContent = d.n_moves.toLocaleString();
+        document.getElementById('m-brate').textContent = (d.blunder_rate * 100).toFixed(1) + '%';
+        renderFormula(d);
+        renderCoefficients(d);
+        renderScenarioGrid(d);
+      });
+  </script>
+</body>
+</html>

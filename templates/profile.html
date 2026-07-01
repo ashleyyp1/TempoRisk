@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Player Profiles · The Blunder Clock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <nav class="site-nav">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/profile" class="nav-link active">Profiles</a>
+    <a href="/results" class="nav-link">Model</a>
+  </nav>
+
+  <header>
+    <div class="header-board" aria-hidden="true">
+      <svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="bp" x="0" y="0" width="50" height="50" patternUnits="userSpaceOnUse">
+            <rect width="25" height="25" x="0"  y="0"  fill="#eeeed2"/>
+            <rect width="25" height="25" x="25" y="0"  fill="#769656"/>
+            <rect width="25" height="25" x="0"  y="25" fill="#769656"/>
+            <rect width="25" height="25" x="25" y="25" fill="#eeeed2"/>
+          </pattern>
+        </defs>
+        <rect width="200" height="200" fill="url(#bp)" rx="4"/>
+      </svg>
+    </div>
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="position:relative;z-index:1;">
+      <circle cx="20" cy="8" r="5" fill="white"/>
+      <rect x="15" y="13" width="10" height="6" rx="2" fill="white"/>
+      <rect x="12" y="19" width="16" height="4" rx="2" fill="white"/>
+      <rect x="10" y="30" width="20" height="5" rx="2" fill="white"/>
+      <rect x="13" y="23" width="14" height="7" rx="1" fill="white"/>
+    </svg>
+    <h1>Player Profiles</h1>
+    <p class="subtitle">Blunder stats for every player in the dataset</p>
+  </header>
+
+  <!-- User selector -->
+  <div class="card" style="padding-bottom: 20px;">
+    <div class="selector-row">
+      <input
+        type="text"
+        id="search-input"
+        class="user-search"
+        placeholder="Search username…"
+        autocomplete="off"
+      />
+      <span class="selector-count" id="selector-count"></span>
+    </div>
+    <div class="user-grid" id="user-grid">
+      <!-- populated by JS -->
+    </div>
+  </div>
+
+  <!-- Stats panel -->
+  <div class="card" id="stats-panel" style="display:none;">
+    <div class="profile-header">
+      <div>
+        <h2 id="profile-username" style="margin-bottom:4px;">—</h2>
+        <span class="elo-pill" id="elo-pill">—</span>
+      </div>
+      <div class="profile-meta" id="profile-meta"></div>
+    </div>
+
+    <div class="stat-grid" style="margin-top:20px;">
+      <div class="stat-card">
+        <div class="stat-label">Blunder Rate</div>
+        <div class="stat-value" id="s-rate">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Dataset Average</div>
+        <div class="stat-value" id="s-global">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Under 30s</div>
+        <div class="stat-value" id="s-under30">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Over 30s</div>
+        <div class="stat-value" id="s-over30">—</div>
+      </div>
+    </div>
+
+    <p class="comparison-text" id="s-comparison" style="margin-top:16px;">—</p>
+    <p class="moves-note" id="s-moves-note"></p>
+  </div>
+
+  <footer>
+    Built with <a href="https://lichess.org" target="_blank" rel="noopener">Lichess</a> open data · CS109 Final Project
+  </footer>
+
+  <script>
+    let allUsers = [];
+    let selected = null;
+
+    const grid        = document.getElementById('user-grid');
+    const searchInput = document.getElementById('search-input');
+    const countEl     = document.getElementById('selector-count');
+    const panel       = document.getElementById('stats-panel');
+
+    const GROUP_COLORS = {
+      'High ELO': '#81b64c',
+      'Mid ELO':  '#c9a227',
+      'Low ELO':  '#9e9589',
+    };
+
+    function renderGrid(users) {
+      grid.innerHTML = '';
+      users.forEach(u => {
+        const btn = document.createElement('button');
+        btn.className = 'user-chip' + (u.username === selected ? ' active' : '');
+        btn.dataset.username = u.username;
+        btn.innerHTML =
+          `<span class="chip-name">${u.username}</span>` +
+          `<span class="chip-elo" style="color:${GROUP_COLORS[u.elo_group]}">${u.elo}</span>`;
+        btn.addEventListener('click', () => selectUser(u.username));
+        grid.appendChild(btn);
+      });
+      countEl.textContent = `${users.length} player${users.length !== 1 ? 's' : ''}`;
+    }
+
+    function filterGrid() {
+      const q = searchInput.value.trim().toLowerCase();
+      renderGrid(q ? allUsers.filter(u => u.username.toLowerCase().includes(q)) : allUsers);
+    }
+
+    function selectUser(username) {
+      selected = username;
+      // update active chip
+      document.querySelectorAll('.user-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.username === username);
+      });
+      loadStats(username);
+    }
+
+    function loadStats(username) {
+      panel.style.display = 'none';
+      fetch(`/user_stats/${encodeURIComponent(username)}`)
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) return;
+          const fmt  = v => v != null ? (v * 100).toFixed(1) + '%' : '—';
+          document.getElementById('profile-username').textContent = d.username;
+          const pill = document.getElementById('elo-pill');
+          pill.textContent = `ELO ${d.elo} · ${d.elo_group}`;
+          pill.style.color = GROUP_COLORS[d.elo_group];
+          pill.style.borderColor = GROUP_COLORS[d.elo_group];
+          document.getElementById('profile-meta').textContent =
+            d.peak_blunder_move ? `Peak blunder: move ${d.peak_blunder_move}` : '';
+          document.getElementById('s-rate').textContent    = fmt(d.blunder_rate);
+          document.getElementById('s-global').textContent  = fmt(d.global_blunder_rate);
+          document.getElementById('s-under30').textContent = fmt(d.blunder_rate_under_30s);
+          document.getElementById('s-over30').textContent  = fmt(d.blunder_rate_over_30s);
+          document.getElementById('s-comparison').textContent = d.comparison;
+          document.getElementById('s-moves-note').textContent =
+            `Based on ${d.total_moves_analyzed.toLocaleString()} moves analyzed`;
+          panel.style.display = 'block';
+        });
+    }
+
+    searchInput.addEventListener('input', filterGrid);
+
+    fetch('/users')
+      .then(r => r.json())
+      .then(users => {
+        allUsers = users;
+        renderGrid(users);
+      });
+  </script>
+</body>
+</html>
